@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.tools/
+legacy_src/
+*.log
+*.tar.gz
+.screenshots/

@@ -1,0 +1,36 @@
+{
+  "name": "cutestar-ticketing-nova",
+  "version": "3.0.0",
+  "private": true,
+  "description": "星萌票务 Nova - 现代化漫展票务系统（管理端/售票端/检票端 + CN 登记 + 开放检票 API）",
+  "scripts": {
+    "dev": "concurrently -k -n server,web -c blue,magenta \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "node --watch server/index.js",
+    "dev:web": "vite web --port 5173",
+    "build": "vite build web",
+    "start": "node server/index.js",
+    "db:seed": "node server/seed.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "csv-parse": "^5.5.6",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "iconv-lite": "^0.6.3",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.1",
+    "mysql2": "^3.11.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@element-plus/icons-vue": "^2.3.1",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "concurrently": "^9.1.0",
+    "echarts": "^5.5.1",
+    "element-plus": "^2.9.0",
+    "html5-qrcode": "^2.3.8",
+    "vite": "^6.0.0",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  }
+}

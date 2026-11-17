@@ -1,0 +1,131 @@
+/* ===== 星萌票务 Nova 设计系统 ===== */
+:root {
+  --nova-primary: #6d5ae0;
+  --nova-primary-strong: #5b46d6;
+  --nova-accent: #d946ef;
+  --nova-bg: #f4f5fb;
+  --nova-surface: #ffffff;
+  --nova-border: #e6e8f0;
+  --nova-text: #1e2233;
+  --nova-text-2: #6b7280;
+  --nova-green: #22c55e;
+  --nova-amber: #f59e0b;
+  --nova-red: #ef4444;
+  --nova-blue: #3b82f6;
+  --nova-radius: 14px;
+  --nova-shadow: 0 1px 2px rgba(30, 34, 51, .04), 0 8px 24px rgba(30, 34, 51, .06);
+  --nova-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+
+  /* Element Plus 主题对齐 */
+  --el-color-primary: #6d5ae0;
+  --el-color-primary-light-3: #9a8ce8;
+  --el-color-primary-light-5: #b6abef;
+  --el-color-primary-light-7: #d2cbf5;
+  --el-color-primary-light-8: #e0dcf8;
+  --el-color-primary-light-9: #efedfc;
+  --el-color-primary-dark-2: #5b46d6;
+  --el-border-radius-base: 10px;
+  --el-font-family: var(--nova-font);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--nova-font);
+  background: var(--nova-bg);
+  color: var(--nova-text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+#app { min-height: 100vh; }
+
+::selection { background: rgba(109, 90, 224, .2); }
+
+/* 品牌标志 */
+.nova-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+.nova-logo .mark {
+  width: 34px; height: 34px;
+  border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, var(--nova-primary), var(--nova-accent));
+  color: #fff; font-size: 18px;
+  box-shadow: 0 4px 14px rgba(109, 90, 224, .35);
+}
+.nova-logo .name { font-size: 17px; }
+.nova-logo .name small { font-weight: 600; color: var(--nova-text-2); margin-left: 4px; font-size: 12px; }
+
+/* 卡片 */
+.nova-card {
+  background: var(--nova-surface);
+  border: 1px solid var(--nova-border);
+  border-radius: var(--nova-radius);
+  box-shadow: var(--nova-shadow);
+}
+
+/* 登录页 */
+.login-wrap {
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  background:
+    radial-gradient(1000px 500px at 10% -10%, rgba(109, 90, 224, .16), transparent 60%),
+    radial-gradient(900px 500px at 110% 110%, rgba(217, 70, 239, .12), transparent 60%),
+    var(--nova-bg);
+  padding: 24px;
+}
+.login-card { width: 400px; max-width: 100%; padding: 36px 32px; }
+.login-card h1 { font-size: 20px; margin: 18px 0 4px; }
+.login-card .sub { color: var(--nova-text-2); font-size: 13px; margin: 0 0 24px; }
+
+/* 深色终端（检票/售票 kiosk） */
+.kiosk-dark {
+  --nova-bg: #0b0e1a;
+  --nova-surface: #141830;
+  --nova-border: #232849;
+  --nova-text: #eef0ff;
+  --nova-text-2: #8b91b5;
+  background: var(--nova-bg);
+  color: var(--nova-text);
+}
+
+/* 通用工具 */
+.muted { color: var(--nova-text-2); }
+.mono { font-family: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace; }
+.flex { display: flex; }
+.flex-1 { flex: 1; }
+.items-center { align-items: center; }
+.justify-between { justify-content: space-between; }
+.gap-8 { gap: 8px; }
+.gap-12 { gap: 12px; }
+.gap-16 { gap: 16px; }
+.mt-8 { margin-top: 8px; }
+.mt-16 { margin-top: 16px; }
+.mt-24 { margin-top: 24px; }
+.mb-16 { margin-bottom: 16px; }
+
+/* 状态点 */
+.state-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+
+/* 滚动条 */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: rgba(120, 126, 160, .35); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* 动画 */
+@keyframes nova-pop { 0% { transform: scale(.92); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes nova-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.pop-in { animation: nova-pop .22s cubic-bezier(.2, .9, .3, 1.2); }
+.fade-in { animation: nova-fade .25s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* 焦点可见性 */
+:focus-visible { outline: 2px solid var(--nova-primary); outline-offset: 2px; }
+.kiosk-dark :focus-visible { outline-color: #a78bfa; }
