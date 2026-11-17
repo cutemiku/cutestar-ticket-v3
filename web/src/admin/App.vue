@@ -11,6 +11,10 @@
           :class="{ active: route.path === item.path }" @click="sidebarOpen = false">
           <el-icon><component :is="item.icon" /></el-icon>
           <span>{{ item.label }}</span>
+          <el-tooltip v-if="item.path === '/ticket-requests' && trSummary.pendingRequests > 0"
+            :content="`待审 ${trSummary.pendingRequests} 单 / ${trSummary.pendingItems} 条明细`" placement="right">
+            <el-badge :value="trSummary.pendingRequests" :max="99" class="nav-badge" />
+          </el-tooltip>
         </router-link>
       </nav>
       <div class="side-foot muted">v3.0 · 兼容旧版门票</div>
@@ -52,10 +56,11 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { ElNotification } from 'element-plus';
 import LoginGate from '../shared/LoginGate.vue';
-import { clearSession } from '../shared/api';
+import { api, clearSession } from '../shared/api';
 import { store, loadEvents, setEvent } from './store';
 import { EVENT_STATUS } from '../shared/format';
 
@@ -67,6 +72,7 @@ const nav = [
   { path: '/', label: '概览', icon: 'DataAnalysis' },
   { path: '/events', label: '活动管理', icon: 'Calendar' },
   { path: '/tickets', label: '门票管理', icon: 'Ticket' },
+  { path: '/ticket-requests', label: '发券审批', icon: 'Stamp' },
   { path: '/import', label: '旧票导入', icon: 'Upload' },
   { path: '/cn', label: '圈名管理', icon: 'Star' },
   { path: '/logs', label: '检票日志', icon: 'Document' },
@@ -74,6 +80,32 @@ const nav = [
   { path: '/users', label: '账号管理', icon: 'User' },
   { path: '/settings', label: '设置', icon: 'Setting' },
 ];
+
+// 发券审批待审角标 + 超时未审站内提醒（30 秒轮询）
+const trSummary = ref({ pendingRequests: 0, pendingItems: 0, unreadAlerts: 0 });
+const notifiedAlerts = new Set();
+let trTimer = null;
+
+async function pollTicketRequests() {
+  if (!store.user) return;
+  try {
+    const s = await api('/ticket-requests/summary');
+    trSummary.value = s;
+    if (s.unreadAlerts > 0) {
+      const data = await api('/ticket-requests/alerts');
+      for (const a of data.rows) {
+        if (notifiedAlerts.has(a.id)) continue;
+        notifiedAlerts.add(a.id);
+        ElNotification({ title: '发券申请超时未审', message: a.message, type: 'warning', duration: 0 });
+      }
+    }
+  } catch { /* 静默：不影响主流程 */ }
+}
+
+watch(() => store.user, (u) => {
+  if (u) pollTicketRequests();
+  else trSummary.value = { pendingRequests: 0, pendingItems: 0, unreadAlerts: 0 };
+});
 
 const eventIdProxy = computed({
   get: () => store.eventId,
@@ -101,7 +133,11 @@ onMounted(async () => {
   if (store.user) {
     try { await loadEvents(); } catch { clearSession(); store.user = null; }
   }
+  pollTicketRequests();
+  trTimer = setInterval(pollTicketRequests, 30000);
 });
+
+onUnmounted(() => { if (trTimer) clearInterval(trTimer); });
 </script>
 
 <style scoped>
@@ -126,6 +162,8 @@ onMounted(async () => {
 }
 .nav-item:hover { background: rgba(255, 255, 255, .06); color: #fff; }
 .nav-item.active { background: linear-gradient(90deg, rgba(109, 90, 224, .35), rgba(217, 70, 239, .18)); color: #fff; font-weight: 600; }
+.nav-badge { margin-left: auto; }
+.nav-badge :deep(.el-badge__content) { border: none; }
 .side-foot { padding: 14px 18px; font-size: 11.5px; color: #5d5789; }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .header {

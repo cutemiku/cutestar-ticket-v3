@@ -32,6 +32,9 @@ app.use('/api', require('./routes/cn'));
 app.use('/api/keys', require('./routes/apikeys'));
 app.use('/api', require('./routes/logs'));
 app.use('/api/v1/points', require('./routes/points'));
+const ticketRequests = require('./routes/ticket-requests');
+app.use('/api/v1/ticket-requests', ticketRequests.openRouter);
+app.use('/api/ticket-requests', ticketRequests.adminRouter);
 
 // 兼容旧版原生客户端的检票入口（响应格式与 2026-v1 search.php 一致）
 app.post('/search.php', checkHandler);
@@ -65,6 +68,7 @@ async function main() {
   await seed(); // 初始化数据库 + 首个管理员
   await sweepArchived();
   setInterval(() => sweepArchived().catch(() => {}), 60 * 60 * 1000).unref(); // 每小时自动归档过期活动
+  ticketRequests.startReminderLoop(); // 发券申请超时未审提醒
   app.listen(config.port, () => {
     console.log(`[server] 星萌票务 Nova 已启动: http://localhost:${config.port}`);
   });

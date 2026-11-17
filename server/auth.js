@@ -36,13 +36,25 @@ function requireAuth(...roles) {
   };
 }
 
-// 开放检票 API 认证：X-API-Key（设备密钥）或 JWT（检票员账号）
+// 开放 API 密钥认证：校验 X-API-Key 并检查权限范围（check=检票，request=外部提单/查单）
+async function resolveApiKey(req, requiredScope) {
+  const apiKey = req.headers['x-api-key'] || req.query.api_key || (req.body && req.body.api_key);
+  if (!apiKey) throw new HttpError(401, '缺少认证：请提供 X-API-Key 请求头');
+  const key = await db.one('SELECT * FROM api_keys WHERE key_hash = ? AND enabled = 1', [sha256(String(apiKey))]);
+  if (!key) throw new HttpError(401, '无效的API密钥');
+  const scopes = String(key.scopes || 'check').split(',').map((s) => s.trim()).filter(Boolean);
+  if (requiredScope && !scopes.includes(requiredScope)) {
+    throw new HttpError(403, `该密钥没有 ${requiredScope} 权限`);
+  }
+  db.execute('UPDATE api_keys SET last_used_at = NOW() WHERE id = ?', [key.id]).catch(() => {});
+  return key;
+}
+
+// 开放检票 API 认证：X-API-Key（设备密钥，需 check 权限）或 JWT（检票员账号）
 async function resolveCheckAuth(req) {
   const apiKey = req.headers['x-api-key'] || req.query.api_key || (req.body && req.body.api_key);
   if (apiKey) {
-    const key = await db.one('SELECT * FROM api_keys WHERE key_hash = ? AND enabled = 1', [sha256(String(apiKey))]);
-    if (!key) throw new HttpError(401, '无效的API密钥');
-    db.execute('UPDATE api_keys SET last_used_at = NOW() WHERE id = ?', [key.id]).catch(() => {});
+    const key = await resolveApiKey(req, 'check');
     return { type: 'apikey', key };
   }
   const header = req.headers.authorization || '';
@@ -66,4 +78,4 @@ function randomApiKey() {
   return 'tk_' + crypto.randomBytes(24).toString('base64url');
 }
 
-module.exports = { signToken, requireAuth, resolveCheckAuth, randomApiKey };
+module.exports = { signToken, requireAuth, resolveCheckAuth, resolveApiKey, randomApiKey };
