@@ -1,7 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const { requireAuth } = require('../auth');
-const { asyncHandler, HttpError, legacyClean, normalizeScanned, rateLimit } = require('../utils');
+const { asyncHandler, legacyClean, normalizeScanned, rateLimit } = require('../utils');
 const { sweepArchived } = require('./events');
 
 const router = express.Router();
@@ -63,6 +63,7 @@ router.post('/public/cn', rateLimit({ windowMs: 60000, max: 30 }), asyncHandler(
   // 登记模式：基础 sanitization（长度/控制字符）。
   // 如需内容审核（如旧版百度文本审核），可在此处接入审核服务后再写库。
   if (name.length > 24) return res.json({ error: true, description: '圈名最长 24 个字符' });
+  // eslint-disable-next-line no-control-regex -- 有意拦截控制字符，正则本身就是清洗逻辑
   if (/[\u0000-\u001f\u007f]/.test(name)) return res.json({ error: true, description: '圈名包含非法字符' });
 
   await db.execute('UPDATE tickets SET coser_name = ? WHERE id = ?', [name, ticket.id]);

@@ -2,8 +2,6 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const config = require('./config');
-const db = require('./db');
-const { migrate } = require('./schema');
 const { seed } = require('./seed');
 const { sweepArchived } = require('./routes/events');
 const { checkHandler } = require('./routes/check');
@@ -57,7 +55,7 @@ if (fs.existsSync(dist)) {
 
 // ===== 错误处理 =====
 app.use((req, res) => res.status(404).json({ error: true, description: '接口不存在' }));
-app.use((err, req, res, next) => {
+app.use((err, req, res, _next) => {
   const status = err.status || 500;
   if (status >= 500) console.error('[error]', err);
   res.status(status).json({ error: true, description: err.message || '服务器内部错误' });

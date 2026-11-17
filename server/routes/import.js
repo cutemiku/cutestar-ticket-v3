@@ -216,7 +216,7 @@ router.post('/commit', asyncHandler(async (req, res) => {
     }
   }
   // 未提供映射的票种名自动建种
-  const fallbackType = existingTypes[0] || createdTypes[0] || null;
+  let fallbackType = existingTypes[0] || createdTypes[0] || null;
 
   const keepState = !default_state || default_state === 'keep';
   const forcedState = [0, 1, 2, 3].includes(Number(default_state)) ? Number(default_state) : 3;

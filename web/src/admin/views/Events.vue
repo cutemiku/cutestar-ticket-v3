@@ -81,7 +81,7 @@ import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Plus } from '@element-plus/icons-vue';
 import { api } from '../../shared/api';
-import { store, loadEvents, setEvent } from '../store';
+import { loadEvents, setEvent } from '../store';
 import { EVENT_STATUS, fmtTime } from '../../shared/format';
 
 const router = useRouter();

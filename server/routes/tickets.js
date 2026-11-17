@@ -7,7 +7,7 @@ const { asyncHandler, HttpError, newTicketData, buildCsv, parseIntSafe } = requi
 const router = express.Router();
 
 // 计算某票种下一个票号序号（兼容导入的旧票号）
-async function nextSequence(typeId, prefix) {
+async function nextSequence(typeId, _prefix) {
   const rows = await db.query('SELECT ticket_number FROM tickets WHERE type_id = ?', [typeId]);
   let max = 0;
   for (const r of rows) {
@@ -124,7 +124,7 @@ router.get('/events/:eventId/tickets/lookup', requireAuth('admin', 'seller', 'ch
   const data = req.query.data ? String(req.query.data).trim() : '';
   const number = req.query.number ? String(req.query.number).trim().toUpperCase() : '';
   if (!data && !number) throw new HttpError(400, '请提供票数据或票号');
-  let ticket = null;
+  let ticket;
   if (data) {
     ticket = await db.one('SELECT * FROM tickets WHERE event_id = ? AND ticket_data = ?', [eventId, data]);
   } else {
@@ -144,7 +144,6 @@ router.patch('/tickets/:id', requireAuth('admin', 'seller'), asyncHandler(async 
   if (!ticket) throw new HttpError(404, '门票不存在');
   const { action, value } = req.body || {};
   const isAdmin = req.user.role === 'admin';
-  const isSeller = req.user.role === 'seller';
 
   if (ticket.event_status === 'archived' && !['cn', 'note'].includes(action)) {
     throw new HttpError(400, '已归档活动的门票为只读历史数据');
