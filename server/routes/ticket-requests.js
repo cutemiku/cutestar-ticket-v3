@@ -7,6 +7,7 @@ const db = require('../db');
 const { requireAuth, resolveApiKey } = require('../auth');
 const { asyncHandler, HttpError, newTicketData, parseIntSafe } = require('../utils');
 const { padSeq } = require('./tickets');
+const { sweepArchived } = require('./events');
 
 const openRouter = express.Router();
 const adminRouter = express.Router();
@@ -68,6 +69,12 @@ async function recompute(conn, requestId) {
      WHERE id = ? AND status <> 'cancelled'`,
     [status, total, pending, counts.issued, counts.rejected, counts.failed, requestId]
   );
+  if (counts.pending === 0) {
+    await q.execute(
+      "UPDATE admin_alerts SET read_at = NOW() WHERE kind = 'ticket_request_overdue' AND ref_id = ? AND read_at IS NULL",
+      [requestId]
+    );
+  }
   return { status, total, pending, issued: counts.issued, rejected: counts.rejected, failed: counts.failed };
 }
 
@@ -236,6 +243,24 @@ openRouter.get('/', asyncHandler(async (req, res) => {
   res.json(await loadDetail(row));
 }));
 
+// 提单元数据：可选活动与票种（供发起方下拉选择，免手动查 ID）
+// 注意：须注册在 /:requestNo 之前，避免 "events" 被当作单号
+openRouter.get('/events', asyncHandler(async (req, res) => {
+  await resolveApiKey(req, 'request');
+  await sweepArchived();
+  const events = await db.query(
+    "SELECT id, name, status, start_time, end_time FROM events WHERE status <> 'archived' ORDER BY id DESC"
+  );
+  const types = await db.query('SELECT id, event_id, name, prefix FROM ticket_types ORDER BY id');
+  const byEvent = new Map();
+  for (const t of types) {
+    if (!byEvent.has(t.event_id)) byEvent.set(t.event_id, []);
+    byEvent.get(t.event_id).push({ id: t.id, name: t.name, prefix: t.prefix });
+  }
+  const rows = events.map((e) => ({ ...e, types: byEvent.get(e.id) || [] }));
+  res.json({ rows });
+}));
+
 // 查单与明细
 openRouter.get('/:requestNo', asyncHandler(async (req, res) => {
   await resolveApiKey(req, 'request');
@@ -253,6 +278,10 @@ openRouter.post('/:requestNo/cancel', asyncHandler(async (req, res) => {
   if (row.status !== 'pending' || row.round > 0) throw new HttpError(400, '该申请单已进入审批流程，不能撤销');
   const r = await db.execute("UPDATE ticket_requests SET status = 'cancelled' WHERE id = ? AND status = 'pending' AND round = 0", [row.id]);
   if (!r.affectedRows) throw new HttpError(409, '申请单状态已变化，请刷新后重试');
+  await db.execute(
+    "UPDATE admin_alerts SET read_at = NOW() WHERE kind = 'ticket_request_overdue' AND ref_id = ? AND read_at IS NULL",
+    [row.id]
+  );
   res.json({ ok: true, status: 'cancelled' });
 }));
 
@@ -266,7 +295,11 @@ adminRouter.get('/summary', asyncHandler(async (req, res) => {
     "SELECT COUNT(*) AS pending_requests, COALESCE(SUM(pending_items), 0) AS pending_items FROM ticket_requests WHERE status IN ('pending', 'processing')"
   );
   const failed = await db.one("SELECT COUNT(*) AS c FROM ticket_requests WHERE status = 'failed'");
-  const alerts = await db.one("SELECT COUNT(*) AS c FROM admin_alerts WHERE kind = 'ticket_request_overdue' AND read_at IS NULL");
+  const alerts = await db.one(
+    `SELECT COUNT(*) AS c FROM admin_alerts a
+     INNER JOIN ticket_requests r ON r.id = a.ref_id
+     WHERE a.kind = 'ticket_request_overdue' AND a.read_at IS NULL AND r.status = 'pending' AND r.pending_items > 0`
+  );
   res.json({
     pendingRequests: Number(row.pending_requests),
     pendingItems: Number(row.pending_items),
@@ -278,8 +311,9 @@ adminRouter.get('/summary', asyncHandler(async (req, res) => {
 // 站内提醒列表 / 标记已读
 adminRouter.get('/alerts', asyncHandler(async (req, res) => {
   const rows = await db.query(
-    `SELECT a.*, r.request_no FROM admin_alerts a LEFT JOIN ticket_requests r ON a.ref_id = r.id
-     WHERE a.kind = 'ticket_request_overdue' AND a.read_at IS NULL ORDER BY a.id DESC LIMIT 50`
+    `SELECT a.*, r.request_no FROM admin_alerts a INNER JOIN ticket_requests r ON a.ref_id = r.id
+     WHERE a.kind = 'ticket_request_overdue' AND a.read_at IS NULL AND r.status = 'pending' AND r.pending_items > 0
+     ORDER BY a.id DESC LIMIT 50`
   );
   res.json({ rows });
 }));
@@ -441,17 +475,25 @@ function startReminderLoop() {
   async function tick() {
     const rows = await db.query(
       `SELECT id, request_no, pending_items FROM ticket_requests
-       WHERE status = 'pending' AND reminded_at IS NULL AND created_at < NOW() - INTERVAL ? MINUTE`,
+       WHERE status = 'pending' AND pending_items > 0 AND reminded_at IS NULL AND created_at < NOW() - INTERVAL ? MINUTE`,
       [minutes]
     );
     for (const r of rows) {
-      // 同一张单只提醒一次：reminded_at 条件保证幂等
-      const marked = await db.execute('UPDATE ticket_requests SET reminded_at = NOW() WHERE id = ? AND reminded_at IS NULL', [r.id]);
-      if (!marked.affectedRows) continue;
-      await db.execute(
-        "INSERT INTO admin_alerts (kind, ref_id, message) VALUES ('ticket_request_overdue', ?, ?)",
-        [r.id, `发券申请 ${r.request_no} 提交已超过 ${minutes} 分钟仍未审批（待审 ${r.pending_items} 条）`]
-      );
+      // 标记与提醒同事务落库，并重新检查状态，避免审批完成后补写过期提醒。
+      await db.transaction(async (conn) => {
+        const [marked] = await conn.execute(
+          "UPDATE ticket_requests SET reminded_at = NOW() WHERE id = ? AND reminded_at IS NULL AND status = 'pending' AND pending_items > 0",
+          [r.id]
+        );
+        if (!marked.affectedRows) return;
+        await conn.execute(
+          `INSERT INTO admin_alerts (kind, ref_id, message)
+           SELECT 'ticket_request_overdue', id,
+             CONCAT('发券申请 ', request_no, ' 提交已超过 ', ?, ' 分钟仍有待审明细（待审 ', pending_items, ' 条）')
+           FROM ticket_requests WHERE id = ?`,
+          [minutes, r.id]
+        );
+      });
     }
   }
   setInterval(() => tick().catch((err) => console.error('[ticket-requests] 提醒任务失败:', err.message)), 60 * 1000).unref();
