@@ -14,6 +14,9 @@ module.exports = {
   jwtExpires: '12h',
   adminUsername: process.env.ADMIN_USERNAME || 'admin',
   adminPassword: process.env.ADMIN_PASSWORD || 'admin123',
+  // 百度云内容安全（圈名审核），留空则跳过审核
+  baiduApiKey: process.env.BAIDU_API_KEY || '',
+  baiduSecretKey: process.env.BAIDU_SECRET_KEY || '',
   rootDir: path.resolve(__dirname, '..'),
   distDir: path.resolve(__dirname, '..', 'dist'),
 };

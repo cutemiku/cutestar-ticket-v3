@@ -82,6 +82,7 @@ node scripts/demo-setup.js     # 生成演示活动与门票（可选）
 | `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME` | MySQL 连接 |
 | `JWT_SECRET` | JWT 签名密钥，务必改成长随机串 |
 | `ADMIN_USERNAME/ADMIN_PASSWORD` | 仅 users 表为空时用于创建首个管理员 |
+| `BAIDU_API_KEY/BAIDU_SECRET_KEY` | 百度云内容安全（圈名审核），两者都填才启用，留空跳过 |
 
 ## 开放检票 API
 
@@ -113,6 +114,8 @@ curl -X POST https://你的域名/api/v1/check \
 - `POST /api/public/cn` —— 传二维码数据或票号：`coser_name` 为空表示查询，非空表示登记（24 字符上限，30 次/分钟限流）
 - `GET /api/public/events` —— 进行中的活动
 - 空圈名查询时返回 `queried: true`，前端显示「当前圈名」；登记成功显示「登记成功」
+- **内容审核**（旧版同款方案）：配置 `BAIDU_API_KEY` / `BAIDU_SECRET_KEY` 后，登记时同步调用百度云文本审核接口，**不过审直接拒绝、不写库**，游客当场看到拒绝原因；审核失败（网络/配置问题）时同样拒绝登记并在服务端记日志。未过审记录会以 `[未过审]` 前缀写入登记日志（管理端可见）。未配置密钥则跳过审核（本地开发默认），并只在启动后警告一次。
+- **检票端回退**：未登记/未过审的票在检票时自动回退到活动的默认圈名问候（`events.default_coser_name`），审核风险对现场隔离。
 
 ## 积分打卡扩展点（预留）
 

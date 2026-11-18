@@ -1,0 +1,65 @@
+# 星萌票务 Nova —— Nginx 反向代理示例（宝塔/LNMP 通用）
+#
+# 使用前必须替换以下占位内容（本文件不包含任何真实域名或证书）：
+#   1. ticket.example.com                      -> 你的真实域名
+#   2. /www/server/panel/vhost/cert/...        -> 你的证书实际路径
+#   3. 127.0.0.1:3000                          -> 若 .env 的 PORT 改了，这里同步修改
+#
+# 放置位置（宝塔）：网站 -> 设置 -> 配置文件，替换 server 段后保存。
+# 注意：Node 服务必须先通过 `npm run start`（或 pm2）监听 3000 端口。
+
+server {
+    listen 80;
+    server_name ticket.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name ticket.example.com;
+
+    # 证书路径：宝塔申请 Let's Encrypt 后通常在此目录
+    ssl_certificate     /www/server/panel/vhost/cert/ticket.example.com/fullchain.pem;
+    ssl_certificate_key /www/server/panel/vhost/cert/ticket.example.com/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         HIGH:!aNULL:!MD5;
+    ssl_prefer_server_ciphers on;
+
+    # 旧版 WinForms 检票客户端入口（表单 POST + X-API-KEY）
+    # 必须保留 URI，proxy_pass 后面不要加斜杠
+    location = /search.php {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 15s;
+    }
+
+    # 旧客户端延迟检测
+    location = /ping.php {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 10s;
+    }
+
+    # 管理端 / 检票端 / 售票端 / 开放 API
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+        client_max_body_size 32m;   # 旧票 CSV / SQL dump 导入
+    }
+
+    access_log /www/wwwlogs/ticket.example.com.log;
+    error_log  /www/wwwlogs/ticket.example.com.error.log;
+}

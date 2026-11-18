@@ -138,6 +138,8 @@ async function checkHandler(req, res, next) {
       ticket_number: ticket.ticket_number,
       name: type ? type.name : '',
       id: ticket.id,
+      // 旧票导入时保留的原始 ID，供旧客户端优先展示
+      legacy_id: ticket.legacy_id,
       ticket_state: outputState,
       db_state: dbState,
       unexpected_error: unexpectedError,

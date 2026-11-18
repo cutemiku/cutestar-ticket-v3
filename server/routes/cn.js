@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../db');
+const audit = require('../baiduAudit');
 const { requireAuth } = require('../auth');
 const { asyncHandler, legacyClean, normalizeScanned, rateLimit } = require('../utils');
 const { sweepArchived } = require('./events');
@@ -65,6 +66,22 @@ router.post('/public/cn', rateLimit({ windowMs: 60000, max: 30 }), asyncHandler(
   if (name.length > 24) return res.json({ error: true, description: '圈名最长 24 个字符' });
   // eslint-disable-next-line no-control-regex -- 有意拦截控制字符，正则本身就是清洗逻辑
   if (/[\u0000-\u001f\u007f]/.test(name)) return res.json({ error: true, description: '圈名包含非法字符' });
+
+  // 内容审核（旧版同款方案：百度文本审核，同步执行，不过审不写库）
+  if (audit.enabled()) {
+    let verdict;
+    try {
+      verdict = await audit.auditText(name);
+    } catch (err) {
+      console.error('[cn-audit] 审核服务调用失败:', err.message);
+      return res.json({ error: true, description: '内容审核服务暂时不可用，请稍后再试' });
+    }
+    if (!verdict.pass) {
+      await db.execute('INSERT INTO cn_logs (ticket_id, old_name, new_name, ip) VALUES (?, ?, ?, ?)',
+        [ticket.id, current || null, '[未过审] ' + name, String(req.ip || '').slice(0, 64)]);
+      return res.json({ error: true, description: '提交的圈名未通过内容审核：' + verdict.message });
+    }
+  }
 
   await db.execute('UPDATE tickets SET coser_name = ? WHERE id = ?', [name, ticket.id]);
   await db.execute('INSERT INTO cn_logs (ticket_id, old_name, new_name, ip) VALUES (?, ?, ?, ?)',

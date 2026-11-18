@@ -6,34 +6,43 @@
         <span class="name">星萌票务<small>NOVA</small></span>
       </div>
       <h1>漫展票务，一站搞定</h1>
-      <p>活动创建 · 门票分发 · 扫码售票 · 智能检票 · 圈名问候 · 历史归档</p>
     </header>
 
     <main class="entries">
       <a class="entry" href="/admin">
         <span class="icon" style="--c:#6d5ae0">🗂️</span>
-        <span class="t">管理端</span>
-        <span class="d">活动 / 门票 / 导入 / 统计 / 密钥</span>
+        <span class="t">管理后台</span>
+        <span class="d">创建活动</span>
       </a>
       <a class="entry" href="/sell">
         <span class="icon" style="--c:#3b82f6">🎟️</span>
         <span class="t">售票端</span>
-        <span class="d">扫码售票 · 退票 · 现场记账</span>
+        <span class="d">扫码售票</span>
       </a>
       <a class="entry" href="/check">
         <span class="icon" style="--c:#22c55e">📷</span>
         <span class="t">检票端</span>
-        <span class="d">扫码入场 · 圈名个性化问候</span>
+        <span class="d">扫码入场</span>
       </a>
       <a class="entry" href="/cn">
         <span class="icon" style="--c:#d946ef">✨</span>
         <span class="t">圈名登记</span>
         <span class="d">游客自助 · 无需登录</span>
       </a>
+      <a class="entry wide" href="https://www.tianyiclub.xyz" target="_blank" rel="noopener">
+        <span class="icon" style="--c:#f59e0b">🌐</span>
+        <span class="t">社团官网</span>
+        <span class="d">萌星球动漫社</span>
+      </a>
+      <a class="entry wide" href="https://www.tianyiclub.xyz" style="--c:#565d80">
+        <span class="icon">🚧</span>
+        <span class="t">敬请期待</span>
+        <span class="d">前面的区域以后再来探索吧!</span>
+      </a>
     </main>
 
     <footer class="foot muted">
-      星萌票务 Nova · 兼容旧版已印刷门票二维码 · 开放检票 API 支持原生闸机接入
+      萌星球动漫社 2017-2027
     </footer>
   </div>
 </template>
@@ -62,10 +71,20 @@
 .hero p { color: #8b91b5; margin: 0; font-size: 14px; }
 .entries {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(4, 1fr);
   gap: 16px;
   width: 100%; max-width: 960px;
 }
+.entry.wide { grid-column: span 2; }
+@media (max-width: 860px) {
+  .entries { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 480px) {
+  .entries { grid-template-columns: 1fr; }
+  .entry.wide { grid-column: span 1; }
+}
+.entry.placeholder { cursor: default; opacity: .75; }
+.entry.placeholder:hover { transform: none; border-color: #232849; box-shadow: none; }
 .entry {
   display: flex; flex-direction: column; gap: 6px;
   padding: 24px 22px;
@@ -88,7 +107,7 @@
   background: color-mix(in srgb, var(--c) 18%, transparent);
   margin-bottom: 8px;
 }
-.entry .t { font-size: 17px; font-weight: 700; }
-.entry .d { font-size: 12.5px; color: #8b91b5; }
+.entry .t { font-size: 32px; font-weight: 700; }
+.entry .d { font-size: 16px; color: #8b91b5; }
 .foot { margin-top: auto; padding-top: 40px; font-size: 12px; color: #565d80; text-align: center; }
 </style>

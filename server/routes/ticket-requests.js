@@ -130,7 +130,7 @@ async function issueOne(request, item) {
 }
 
 // 逐条出票并收尾（审批 / 重试共用）
-async function processItems(request, items, operator) {
+async function processItems(request, items, _operator) {
   let issued = 0;
   let failed = 0;
   let duplicated = 0;

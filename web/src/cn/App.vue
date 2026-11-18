@@ -10,7 +10,7 @@
           <span class="name">星萌票务<small>NOVA</small></span>
         </div>
         <h1>登记你的圈名</h1>
-        <p>入场时，检票员会用你的圈名向你打招呼 ✨<br />自愿登记 · 无需登录 · 随时可改</p>
+        <p>入场时，NPC会用你的圈名向你打招呼 ✨<br /></p>
       </header>
 
       <section class="cn-card nova-card pop-in">
@@ -48,7 +48,7 @@
                 {{ result.queried ? '当前圈名' : '登记成功' }} · 票号 {{ result.ticket_number }}
                 <template v-if="result.event_name"> · {{ result.event_name }}</template>
               </div>
-              <div class="hint">入场时检票员会这样称呼你，期待与你相见！</div>
+              <div class="hint">入场时，NPC会这样称呼你，期待与你相见！</div>
             </template>
             <template v-else>
               <div class="err-msg">{{ result.message }}</div>
