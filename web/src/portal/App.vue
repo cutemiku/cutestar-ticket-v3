@@ -34,16 +34,6 @@
         <span class="t">圈名登记</span>
         <span class="d">游客自助 · 无需登录</span>
       </a>
-      <a class="entry wide" href="https://www.tianyiclub.xyz" target="_blank" rel="noopener">
-        <span class="icon" style="--c:#f59e0b">🌐</span>
-        <span class="t">社团官网</span>
-        <span class="d">萌星球动漫社</span>
-      </a>
-      <a class="entry wide" href="https://www.tianyiclub.xyz" style="--c:#565d80">
-        <span class="icon">🚧</span>
-        <span class="t">敬请期待</span>
-        <span class="d">前面的区域以后再来探索吧!</span>
-      </a>
     </main>
 
     <footer class="foot muted">
