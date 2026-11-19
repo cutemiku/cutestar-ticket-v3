@@ -3,9 +3,15 @@ const db = require('../db');
 const audit = require('../baiduAudit');
 const { requireAuth } = require('../auth');
 const { asyncHandler, legacyClean, normalizeScanned, rateLimit } = require('../utils');
+const turnstile = require('../turnstile');
 const { sweepArchived } = require('./events');
 
 const router = express.Router();
+
+// 公开前端配置（登录页 / 登记页据此决定是否渲染人机验证组件）
+router.get('/public/config', (req, res) => {
+  res.json({ turnstile_site_key: turnstile.SITE_KEY });
+});
 
 // ===== 公开 CN 登记（无需登录） =====
 // POST /api/public/cn
@@ -65,6 +71,10 @@ router.post('/public/cn', rateLimit({ windowMs: 60000, max: 30 }), asyncHandler(
   if (!ticket_data) {
     return res.json({ error: true, description: '票号仅支持查询圈名；登记或更新请扫描门票二维码，使用二维码数据提交' });
   }
+
+  // 写入圈名前通过人机验证（查询模式不要求）
+  const cf = await turnstile.verify(req.body && req.body.cfToken, req.ip);
+  if (!cf.ok) return res.json({ error: true, description: cf.reason });
 
   // 登记模式：基础 sanitization（长度/控制字符）。
   // 如需内容审核（如旧版百度文本审核），可在此处接入审核服务后再写库。

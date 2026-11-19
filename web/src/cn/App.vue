@@ -37,6 +37,8 @@
         <el-input v-model="coserName" placeholder="你的圈名（留空则查询当前登记）" size="large" maxlength="24" show-word-limit
           class="mt-12" clearable @keyup.enter="submit" />
 
+        <div v-if="siteKey" ref="cfEl" class="cf-box"></div>
+
         <el-button type="primary" size="large" class="submit-btn" :loading="loading" @click="submit">
           {{ coserName.trim() ? '登记 / 更新圈名' : '查询当前圈名' }}
         </el-button>
@@ -71,8 +73,9 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { api } from '../shared/api';
+import { loadTurnstile, renderTurnstile, removeTurnstile } from '../shared/turnstile';
 
 const events = ref([]);
 const eventId = ref(null);
@@ -84,16 +87,43 @@ const loading = ref(false);
 const result = ref(null);
 const defaultName = ref('星际旅人');
 
+// Cloudflare Turnstile：登记/更新圈名需先通过人机验证（服务端配置后启用）
+const siteKey = ref('');
+const cfToken = ref('');
+const cfEl = ref(null);
+let widgetId = null;
+
+function mountWidget() {
+  nextTick(() => {
+    loadTurnstile().then(() => {
+      if (!cfEl.value || !window.turnstile) return;
+      widgetId = renderTurnstile(cfEl.value, siteKey.value, (t) => { cfToken.value = t; });
+    }).catch(() => { /* 脚本加载失败时提交会被服务端拦截 */ });
+  });
+}
+function resetWidget() {
+  removeTurnstile(widgetId);
+  widgetId = null;
+  cfToken.value = '';
+  if (siteKey.value) mountWidget();
+}
+
 onMounted(async () => {
   try {
     const data = await api('/public/events');
     events.value = data.rows || [];
     if (events.value.length === 1) eventId.value = events.value[0].id;
   } catch { /* 无活动时仍可展示页面 */ }
+  try {
+    const cfg = await api('/public/config');
+    siteKey.value = cfg.turnstile_site_key || '';
+    if (siteKey.value) mountWidget();
+  } catch { /* 拿不到配置则不启用验证码 */ }
 });
+onBeforeUnmount(() => removeTurnstile(widgetId));
 
 async function submit() {
-  const body = { coser_name: coserName.value };
+  const body = { coser_name: coserName.value, cfToken: cfToken.value };
   if (eventId.value) body.event_id = eventId.value;
   if (mode.value === 'data') {
     if (!ticketData.value.trim()) { result.value = { ok: false, message: '请粘贴门票二维码数据' }; return; }
@@ -101,6 +131,10 @@ async function submit() {
   } else {
     if (!ticketNumber.value.trim()) { result.value = { ok: false, message: '请输入票号' }; return; }
     body.ticket_number = ticketNumber.value.trim();
+  }
+  if (coserName.value.trim() && siteKey.value && !cfToken.value) {
+    result.value = { ok: false, message: '请先完成人机验证' };
+    return;
   }
   loading.value = true;
   result.value = null;
@@ -111,6 +145,7 @@ async function submit() {
     result.value = { ok: false, message: e.message };
   } finally {
     loading.value = false;
+    if (coserName.value.trim()) resetWidget();
   }
 }
 </script>
@@ -147,6 +182,7 @@ async function submit() {
 }
 .mode-switch button.on { background: #fff; color: var(--nova-primary-strong); font-weight: 700; box-shadow: 0 1px 4px rgba(30,34,51,.1); }
 .mt-12 { margin-top: 12px; }
+.cf-box { margin-top: 12px; min-height: 68px; }
 .number-tip { margin: 8px 2px 0; font-size: 12px; color: var(--nova-text-2); }
 .submit-btn { width: 100%; margin-top: 18px; font-weight: 700; letter-spacing: .05em; }
 .result { margin-top: 18px; border-radius: 12px; padding: 18px; text-align: center; }
