@@ -7,7 +7,9 @@ const { sweepArchived } = require('./routes/events');
 const { checkHandler } = require('./routes/check');
 
 const app = express();
-app.set('trust proxy', true);
+// 仅信任本机反向代理（nginx 与 Node 同机部署）；trust proxy=true 会让客户端
+// 伪造 X-Forwarded-For 改变 req.ip，从而绕过公开接口限流
+app.set('trust proxy', 'loopback');
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: false, limit: '10mb' }));
 

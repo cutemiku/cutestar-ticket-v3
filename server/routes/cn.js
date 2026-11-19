@@ -61,6 +61,11 @@ router.post('/public/cn', rateLimit({ windowMs: 60000, max: 30 }), asyncHandler(
     });
   }
 
+  // 登记/更新必须凭不可枚举的二维码数据；票号是顺序编号可被枚举，仅允许查询
+  if (!ticket_data) {
+    return res.json({ error: true, description: '票号仅支持查询圈名；登记或更新请扫描门票二维码，使用二维码数据提交' });
+  }
+
   // 登记模式：基础 sanitization（长度/控制字符）。
   // 如需内容审核（如旧版百度文本审核），可在此处接入审核服务后再写库。
   if (name.length > 24) return res.json({ error: true, description: '圈名最长 24 个字符' });

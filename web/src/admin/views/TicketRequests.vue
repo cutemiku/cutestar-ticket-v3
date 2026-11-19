@@ -230,6 +230,7 @@ async function loadSummary() {
     summary.value = await api('/ticket-requests/summary');
     const data = await api('/ticket-requests/alerts');
     alerts.value = data.rows;
+    store.ticketRequestsRevision++;
   } catch { /* 静默 */ }
 }
 

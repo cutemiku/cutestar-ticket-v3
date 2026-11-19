@@ -5,6 +5,7 @@ export const store = reactive({
   user: cachedUser(),
   events: [],
   eventId: Number(localStorage.getItem('nova_event')) || null,
+  ticketRequestsRevision: 0,
 });
 
 export async function loadEvents() {

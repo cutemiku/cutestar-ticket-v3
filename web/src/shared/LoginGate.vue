@@ -21,7 +21,7 @@
         <p v-if="error" class="login-error">{{ error }}</p>
       </el-form>
       <p class="muted" style="font-size:12px;margin-top:20px;text-align:center">
-        <slot name="footer">管理端 · 售票端 · 检票端共用账号体系</slot>
+        <slot name="footer"></slot>
       </p>
     </div>
   </div>

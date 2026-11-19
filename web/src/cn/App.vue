@@ -32,6 +32,7 @@
           placeholder="用微信/相机扫描门票二维码，复制其中的内容粘贴到这里" size="large" class="mono-input" />
         <el-input v-else v-model="ticketNumber" placeholder="票面上的票号，如 XC0001" size="large" clearable
           @keyup.enter="submit" />
+        <p v-if="mode === 'number'" class="number-tip">票号仅用于查询当前圈名；登记 / 更新圈名请切换到「二维码数据」</p>
 
         <el-input v-model="coserName" placeholder="你的圈名（留空则查询当前登记）" size="large" maxlength="24" show-word-limit
           class="mt-12" clearable @keyup.enter="submit" />
@@ -146,6 +147,7 @@ async function submit() {
 }
 .mode-switch button.on { background: #fff; color: var(--nova-primary-strong); font-weight: 700; box-shadow: 0 1px 4px rgba(30,34,51,.1); }
 .mt-12 { margin-top: 12px; }
+.number-tip { margin: 8px 2px 0; font-size: 12px; color: var(--nova-text-2); }
 .submit-btn { width: 100%; margin-top: 18px; font-weight: 700; letter-spacing: .05em; }
 .result { margin-top: 18px; border-radius: 12px; padding: 18px; text-align: center; }
 .result.ok { background: linear-gradient(135deg, #f0fdf4, #ecfdf5); border: 1px solid #bbf7d0; }

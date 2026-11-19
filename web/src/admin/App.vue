@@ -84,27 +84,53 @@ const nav = [
 // 发券审批待审角标 + 超时未审站内提醒（30 秒轮询）
 const trSummary = ref({ pendingRequests: 0, pendingItems: 0, unreadAlerts: 0 });
 const notifiedAlerts = new Set();
+const alertNotifications = new Map();
 let trTimer = null;
+let trPollVersion = 0;
+
+function closeAlertNotifications() {
+  for (const notification of alertNotifications.values()) notification.close();
+  alertNotifications.clear();
+}
 
 async function pollTicketRequests() {
   if (!store.user) return;
+  const version = ++trPollVersion;
   try {
-    const s = await api('/ticket-requests/summary');
+    const [s, data] = await Promise.all([
+      api('/ticket-requests/summary'),
+      api('/ticket-requests/alerts'),
+    ]);
+    if (version !== trPollVersion || !store.user) return;
     trSummary.value = s;
-    if (s.unreadAlerts > 0) {
-      const data = await api('/ticket-requests/alerts');
-      for (const a of data.rows) {
-        if (notifiedAlerts.has(a.id)) continue;
-        notifiedAlerts.add(a.id);
-        ElNotification({ title: '发券申请超时未审', message: a.message, type: 'warning', duration: 0 });
+    const activeIds = new Set(data.rows.map((a) => a.id));
+    for (const [id, notification] of alertNotifications) {
+      if (!activeIds.has(id)) {
+        notification.close();
+        alertNotifications.delete(id);
       }
+    }
+    for (const a of data.rows) {
+      if (notifiedAlerts.has(a.id)) continue;
+      notifiedAlerts.add(a.id);
+      const notification = ElNotification({
+        title: '发券申请超时未审', message: a.message, type: 'warning', duration: 0,
+        onClose: () => alertNotifications.delete(a.id),
+      });
+      alertNotifications.set(a.id, notification);
     }
   } catch { /* 静默：不影响主流程 */ }
 }
 
+watch(() => store.ticketRequestsRevision, pollTicketRequests);
 watch(() => store.user, (u) => {
   if (u) pollTicketRequests();
-  else trSummary.value = { pendingRequests: 0, pendingItems: 0, unreadAlerts: 0 };
+  else {
+    trPollVersion++;
+    trSummary.value = { pendingRequests: 0, pendingItems: 0, unreadAlerts: 0 };
+    closeAlertNotifications();
+    notifiedAlerts.clear();
+  }
 });
 
 const eventIdProxy = computed({
@@ -137,7 +163,11 @@ onMounted(async () => {
   trTimer = setInterval(pollTicketRequests, 30000);
 });
 
-onUnmounted(() => { if (trTimer) clearInterval(trTimer); });
+onUnmounted(() => {
+  if (trTimer) clearInterval(trTimer);
+  trPollVersion++;
+  closeAlertNotifications();
+});
 </script>
 
 <style scoped>

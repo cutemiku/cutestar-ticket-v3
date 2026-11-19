@@ -38,7 +38,8 @@ function requireAuth(...roles) {
 
 // 开放 API 密钥认证：校验 X-API-Key 并检查权限范围（check=检票，request=外部提单/查单）
 async function resolveApiKey(req, requiredScope) {
-  const apiKey = req.headers['x-api-key'] || req.query.api_key || (req.body && req.body.api_key);
+  // 仅接受请求头传递密钥：query/body 中的密钥会落入访问日志造成泄露
+  const apiKey = req.headers['x-api-key'];
   if (!apiKey) throw new HttpError(401, '缺少认证：请提供 X-API-Key 请求头');
   const key = await db.one('SELECT * FROM api_keys WHERE key_hash = ? AND enabled = 1', [sha256(String(apiKey))]);
   if (!key) throw new HttpError(401, '无效的API密钥');
@@ -52,7 +53,8 @@ async function resolveApiKey(req, requiredScope) {
 
 // 开放检票 API 认证：X-API-Key（设备密钥，需 check 权限）或 JWT（检票员账号）
 async function resolveCheckAuth(req) {
-  const apiKey = req.headers['x-api-key'] || req.query.api_key || (req.body && req.body.api_key);
+  // 仅接受请求头传递密钥：query/body 中的密钥会落入访问日志造成泄露
+  const apiKey = req.headers['x-api-key'];
   if (apiKey) {
     const key = await resolveApiKey(req, 'check');
     return { type: 'apikey', key };

@@ -6,3 +6,6 @@ legacy_src/
 *.log
 *.tar.gz
 .screenshots/
+.trae/
+.trae-html-share-packages/
+check-ui-options/

@@ -1,5 +1,5 @@
 <template>
-  <div class="kiosk-dark check-app">
+  <div class="kiosk-dark check-app" :class="{ 'motion-off': desktop && motionMode === 'off' }">
     <LoginGate v-if="!user" title="检票端" subtitle="扫码入场 · 圈名个性化问候" :roles="['admin', 'checker']" @login="onLogin" />
 
     <template v-else>
@@ -15,10 +15,15 @@
         <el-button text class="muted mt-16" @click="logout">退出登录</el-button>
       </div>
 
-      <!-- 主界面 -->
+      <DesktopWorkspace v-else-if="desktop" :user="user" :event="event" :manual-mode="manualMode"
+        v-model:manual-input="manualInput" v-model:motion-mode="motionMode" :checking="checking"
+        :camera-error="cameraError" :result="result" :recent="recent" :stats="stats" :ping-ms="pingMs"
+        @command="onCommand" @toggle-manual="toggleManual" @submit-manual="submitManual" @dismiss="dismissResult" />
+
+      <!-- 手机端保留相机扫码和全屏核验提示 -->
       <div v-else class="check-main">
         <header class="topbar">
-          <div class="nova-logo"><span class="mark">✦</span><span class="name">{{ event.name }}</span></div>
+          <div class="nova-logo"><span class="mark">✦</span><div class="event-heading"><span class="name" :title="event.name">{{ event.name }}</span></div></div>
           <div class="top-right">
             <span class="ping" :class="pingClass" :title="'服务器延迟 ' + pingMs + 'ms'">
               <span class="dot"></span>{{ pingMs == null ? '…' : pingMs + 'ms' }}
@@ -38,38 +43,45 @@
         </header>
 
         <main class="stage">
-          <!-- 扫码视图 -->
-          <div v-show="!manualMode" class="scanner-wrap">
-            <div id="reader" class="reader"></div>
-            <div class="scan-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-            <p class="scan-tip muted">{{ cameraError || '将门票二维码对准框内，自动识别' }}</p>
-            <el-button type="primary" plain @click="manualMode = true">⌨ 手动输入票数据</el-button>
-          </div>
-
-          <!-- 手动输入 -->
-          <div v-if="manualMode" class="manual-wrap fade-in">
-            <h3>手动输入票数据</h3>
-            <el-input v-model="manualInput" type="textarea" :rows="3" placeholder="粘贴二维码内容，或输入票号后按回车"
-              class="mono-input" @keyup.enter="submitManual" />
-            <div class="flex gap-12 mt-16">
-              <el-button type="primary" size="large" class="flex-1" :loading="checking" @click="submitManual">核验</el-button>
-              <el-button size="large" @click="manualMode = false">返回扫码</el-button>
-            </div>
-          </div>
-
-          <!-- 最近记录 -->
-          <div class="recent">
-            <div class="recent-title muted">最近检票</div>
-            <div class="recent-list">
-              <div v-for="r in recent" :key="r.id" class="recent-item">
-                <span class="state-dot" :style="{ background: resultColor(r.result) }"></span>
-                <span class="mono num">{{ r.ticket_number || '无效票' }}</span>
-                <span class="muted cn">{{ r.coser_name || '' }}</span>
-                <span class="muted time">{{ shortTime(r.created_at) }}</span>
+          <section class="verification-zone" aria-label="门票核验">
+            <div class="verification-body">
+              <!-- 扫码视图 -->
+              <div v-show="!manualMode" class="scanner-wrap">
+                <div class="camera-viewport">
+                  <div id="reader" class="reader"></div>
+                </div>
+                <p class="scan-tip muted">{{ cameraError || '将门票二维码对准框内，自动识别' }}</p>
+                <el-button type="primary" plain @click="toggleManual"><span class="mobile-keyboard" aria-hidden="true">⌨ </span>手动输入票数据</el-button>
               </div>
-              <div v-if="!recent.length" class="muted" style="font-size:13px;padding:8px 0">暂无记录</div>
+
+              <!-- 手动输入 -->
+              <div v-if="manualMode" class="manual-wrap fade-in">
+                <h3>手动输入票数据</h3>
+                <el-input v-model="manualInput" type="textarea" :rows="3" placeholder="粘贴二维码内容，或输入票号后按回车"
+                  class="mono-input" @keyup.enter="submitManual" />
+                <div class="flex gap-12 mt-16">
+                  <el-button type="primary" size="large" class="flex-1" :loading="checking" @click="submitManual">核验</el-button>
+                  <el-button size="large" @click="toggleManual">返回扫码</el-button>
+                </div>
+              </div>
             </div>
-          </div>
+          </section>
+
+          <aside class="operations-rail" aria-label="最近检票记录">
+            <!-- 最近记录 -->
+            <div class="recent">
+              <div class="recent-heading"><div class="recent-title muted">最近检票</div></div>
+              <div class="recent-list">
+                <div v-for="r in recent" :key="r.id" class="recent-item">
+                  <span class="state-dot" :style="{ background: resultColor(r.result) }"></span>
+                  <span class="mono num" :title="r.ticket_number">{{ r.ticket_number || '无效票' }}</span>
+                  <span class="muted cn" :title="r.coser_name">{{ r.coser_name || '' }}</span>
+                  <span class="muted time">{{ shortTime(r.created_at) }}</span>
+                </div>
+                <div v-if="!recent.length" class="muted recent-empty">暂无记录</div>
+              </div>
+            </div>
+          </aside>
         </main>
 
         <!-- 结果覆盖层 -->
@@ -93,12 +105,23 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { Html5Qrcode } from 'html5-qrcode';
 import LoginGate from '../shared/LoginGate.vue';
+import DesktopWorkspace from './DesktopWorkspace.vue';
 import { api, cachedUser, clearSession } from '../shared/api';
 import { playSound, unlockAudio } from '../shared/sound';
 import { CHECK_RESULT, fmtShortTime } from '../shared/format';
+
+const props = defineProps({ desktop: Boolean });
+const motionMode = ref(readMotionMode());
+function readMotionMode() {
+  try { return localStorage.getItem('nova_check_motion') === 'off' ? 'off' : 'standard'; }
+  catch { return 'standard'; }
+}
+watch(motionMode, value => {
+  try { localStorage.setItem('nova_check_motion', value); } catch { /* 本机存储不可用 */ }
+});
 
 const user = ref(cachedUser());
 const events = ref([]);
@@ -113,6 +136,7 @@ const stats = ref({ checked: 0, total: 0 });
 const pingMs = ref(null);
 
 let scanner = null;
+let pendingStart = null;
 let resultTimer = null;
 let pingTimer = null;
 let statsTimer = null;
@@ -194,14 +218,26 @@ async function startCamera() {
   await nextTick();
   const el = document.getElementById('reader');
   if (!el) return;
+  // 防御：上一个实例若仍在（快速连点切换），先释放再新建，避免重复绑定
+  if (scanner) {
+    try { await scanner.stop(); } catch { /* ignore */ }
+    scanner = null;
+  }
+  let inst = null;
   try {
-    scanner = new Html5Qrcode('reader', { verbose: false });
-    const startPromise = scanner.start(
+    inst = scanner = new Html5Qrcode('reader', { verbose: false });
+    const startPromise = inst.start(
       { facingMode: 'environment' },
-      { fps: 15, qrbox: { width: 230, height: 230 }, aspectRatio: 1 },
+      { fps: 15, qrbox: (width, height) => {
+        const size = Math.floor(Math.min(props.desktop ? 320 : 230, Math.min(width, height) * .8));
+        return { width: size, height: size };
+      }, aspectRatio: props.desktop ? 1.45 : 1 },
       onDecoded,
       () => {}
     );
+    // 记录启动过程，stopCamera 会等它落定再停止，避免启动中途切换产生游离实例
+    pendingStart = startPromise;
+    startPromise.then(() => {}, () => {}).then(() => { if (pendingStart === startPromise) pendingStart = null; });
     // 部分环境 getUserMedia 会长时间挂起，超时后提示改用手动输入
     await Promise.race([
       startPromise,
@@ -209,15 +245,22 @@ async function startCamera() {
     ]);
   } catch (e) {
     cameraError.value = '摄像头不可用：' + (e && e.message ? e.message : e) + '，请改用手动输入（需 HTTPS 或 localhost 并授予相机权限）';
-    try { await scanner?.stop(); } catch { /* ignore */ }
-    scanner = null;
+    try { await inst?.stop(); } catch { /* ignore */ }
+    if (scanner === inst) scanner = null;
   }
 }
 
 async function stopCamera() {
-  if (scanner) {
-    try { await scanner.stop(); } catch { /* 已停止 */ }
-    scanner = null;
+  // 先捕获引用再 await，防止并发切换时误停/误清新创建的实例
+  const starting = pendingStart;
+  const inst = scanner;
+  if (starting) {
+    try { await starting; } catch { /* 启动失败也继续清理 */ }
+    if (pendingStart === starting) pendingStart = null;
+  }
+  if (inst) {
+    try { await inst.stop(); } catch { /* 已停止 */ }
+    if (scanner === inst) scanner = null;
   }
 }
 
@@ -231,20 +274,33 @@ async function onDecoded(text) {
 
 async function submitManual() {
   const v = manualInput.value.trim();
-  if (!v) return;
+  if (!v || checking.value || (!props.desktop && busy)) return;
   manualInput.value = '';
   await verify(v);
 }
 
+// 进入手动模式停摄像头，返回扫码时新建实例启动——保证切回扫码永远不会停留在暂停态
+async function toggleManual() {
+  if (manualMode.value) {
+    manualMode.value = false;
+    await startCamera();
+  } else {
+    manualMode.value = true;
+    await stopCamera();
+  }
+}
+
 async function verify(ticketData) {
+  if (checking.value || (!props.desktop && busy)) return;
+  clearTimeout(resultTimer);
   busy = true;
   checking.value = true;
   if (scanner) { try { scanner.pause(true); } catch { /* ignore */ } }
   try {
     const data = await api('/v1/check', { method: 'POST', body: { ticket_data: ticketData, event_id: event.value.id } });
-    showResult(data);
+    showResult(data, ticketData);
   } catch (e) {
-    showResult({ error: true, description: e.message, ticket_state: 4 });
+    showResult({ error: true, description: e.message, ticket_state: 4 }, ticketData);
   } finally {
     checking.value = false;
     loadRecent();
@@ -252,10 +308,11 @@ async function verify(ticketData) {
   }
 }
 
-function showResult(data) {
+let resultSequence = 0;
+function showResult(data, submittedTicket) {
   let r;
   if (data.error) {
-    r = { color: '#64748b', icon: '❓', title: data.description || '无效票', ticket_state: 4 };
+    r = { error: true, color: '#64748b', icon: '❓', title: data.description || '无效票', ticket_state: 4 };
     playSound('error');
   } else {
     switch (data.ticket_state) {
@@ -277,29 +334,32 @@ function showResult(data) {
     Object.assign(r, data);
     playSound(r.sound);
   }
-  result.value = r;
+  result.value = { ...r, id: ++resultSequence, checkedAt: new Date().toLocaleTimeString('zh-CN', { hour12: false }), submittedTicket };
   clearTimeout(resultTimer);
-  resultTimer = setTimeout(dismissResult, data.ticket_state === 0 ? 2200 : 3000);
+  resultTimer = setTimeout(props.desktop ? resumeScanning : dismissResult, data.ticket_state === 0 ? 2200 : 3000);
 }
 
 function dismissResult() {
+  if (checking.value) return;
   clearTimeout(resultTimer);
   result.value = null;
+  resumeScanning();
+}
+
+function resumeScanning() {
   busy = false;
   if (scanner && !manualMode.value) { try { scanner.resume(); } catch { /* ignore */ } }
 }
 
 function onCommand(cmd) {
   if (cmd === 'logout') logout();
-  else if (cmd === 'switch') { stopCamera(); stopTimers(); event.value = null; }
-  else if (cmd === 'manual') {
-    manualMode.value = !manualMode.value;
-    if (manualMode.value) stopCamera();
-    else startCamera();
-  }
+  else if (cmd === 'switch' && !checking.value) { dismissResult(); stopCamera(); stopTimers(); event.value = null; }
+  else if (cmd === 'manual') toggleManual();
 }
 
 function logout() {
+  if (checking.value) return;
+  dismissResult();
   stopCamera();
   stopTimers();
   clearSession();
@@ -323,6 +383,8 @@ onBeforeUnmount(() => { stopCamera(); stopTimers(); clearTimeout(resultTimer); }
 <style scoped>
 .check-app { min-height: 100vh; display: flex; flex-direction: column; }
 .check-main { display: flex; flex-direction: column; min-height: 100vh; }
+.verification-zone, .verification-body, .operations-rail, .camera-viewport { display: contents; }
+.recent-empty { font-size: 13px; padding: 8px 0; }
 
 .topbar {
   display: flex; align-items: center; justify-content: space-between;
@@ -349,12 +411,6 @@ onBeforeUnmount(() => { stopCamera(); stopTimers(); clearTimeout(resultTimer); }
 .scanner-wrap { position: relative; width: min(380px, 92vw); text-align: center; }
 .reader { width: 100%; border-radius: 18px; overflow: hidden; background: #000; min-height: 300px; }
 .reader :deep(video) { border-radius: 18px; }
-.scan-frame { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
-.scan-frame i { position: absolute; width: 34px; height: 34px; border: 3px solid rgba(196, 181, 253, .9); }
-.scan-frame i:nth-child(1) { top: 60px; left: 60px; border-right: 0; border-bottom: 0; border-radius: 8px 0 0 0; }
-.scan-frame i:nth-child(2) { top: 60px; right: 60px; border-left: 0; border-bottom: 0; border-radius: 0 8px 0 0; }
-.scan-frame i:nth-child(3) { bottom: 90px; left: 60px; border-right: 0; border-top: 0; border-radius: 0 0 0 8px; }
-.scan-frame i:nth-child(4) { bottom: 90px; right: 60px; border-left: 0; border-top: 0; border-radius: 0 0 8px 0; }
 .scan-tip { font-size: 13px; margin: 14px 0 8px; }
 
 .manual-wrap { width: min(440px, 92vw); }
@@ -410,4 +466,18 @@ onBeforeUnmount(() => { stopCamera(); stopTimers(); clearTimeout(resultTimer); }
 .event-btn:hover { border-color: var(--nova-primary); transform: translateY(-2px); }
 .event-btn .t { font-size: 16px; font-weight: 700; }
 .event-btn .d { font-size: 12.5px; }
+.motion-off :deep(*), .motion-off :deep(*::before), .motion-off :deep(*::after) {
+  animation: none !important;
+  transition: none !important;
+}
+@media (max-width: 600px) {
+  .topbar { flex-wrap: wrap; gap: 12px; }
+  .topbar .nova-logo { min-width: 0; max-width: 100%; }
+  .event-heading { min-width: 0; }
+  .topbar .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .top-right { width: 100%; justify-content: space-between; gap: 8px; }
+  .reader { min-height: 260px; }
+  .recent-item .num { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .result-meta { overflow-wrap: anywhere; }
+}
 </style>

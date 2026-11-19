@@ -3,7 +3,20 @@ import vue from '@vitejs/plugin-vue';
 import { resolve } from 'path';
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    {
+      name: 'check-page-entries',
+      configureServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          if (/^\/check(?:\/(?:pc|mobile))?\/?(?:\?|$)/.test(req.url)) {
+            req.url = '/check.html' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '');
+          }
+          next();
+        });
+      },
+    },
+  ],
   build: {
     outDir: '../dist',
     emptyOutDir: true,

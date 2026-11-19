@@ -19,10 +19,15 @@
         <span class="t">售票端</span>
         <span class="d">扫码售票</span>
       </a>
-      <a class="entry" href="/check">
+      <a class="entry" href="/check/pc">
+        <span class="icon terminal-icon" style="--c:#22c55e" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+        <span class="t">PC 检票台</span>
+        <span class="d">双区核验 · 固定结果</span>
+      </a>
+      <a class="entry" href="/check/mobile">
         <span class="icon" style="--c:#22c55e">📷</span>
-        <span class="t">检票端</span>
-        <span class="d">扫码入场</span>
+        <span class="t">手机检票</span>
+        <span class="d">相机扫码 · 全屏提示</span>
       </a>
       <a class="entry" href="/cn">
         <span class="icon" style="--c:#d946ef">✨</span>
@@ -107,7 +112,8 @@
   background: color-mix(in srgb, var(--c) 18%, transparent);
   margin-bottom: 8px;
 }
-.entry .t { font-size: 32px; font-weight: 700; }
+.terminal-icon svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.entry .t { font-size: 28px; font-weight: 700; }
 .entry .d { font-size: 16px; color: #8b91b5; }
 .foot { margin-top: auto; padding-top: 40px; font-size: 12px; color: #565d80; text-align: center; }
 </style>
