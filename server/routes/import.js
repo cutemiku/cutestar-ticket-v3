@@ -113,6 +113,12 @@ function detectMapping(columns) {
   return mapping;
 }
 
+// 整行所有列均为空/空白视为空行（Excel/旧系统导出常带尾随逗号行或空白行，
+// csv-parse 的 skip_empty_lines 只跳过完全空行，跳不过 ",,,," 这类行）
+function isBlankRow(row) {
+  return !row.some((c) => String(c ?? '').trim() !== '');
+}
+
 // ===== 预览 =====
 router.post('/preview', upload.single('file'), asyncHandler(async (req, res) => {
   let text;
@@ -128,11 +134,11 @@ router.post('/preview', upload.single('file'), asyncHandler(async (req, res) => 
     const records = parseCsv(text, { relax_column_count: true, skip_empty_lines: true, bom: true });
     if (!records.length) throw new HttpError(400, '文件为空');
     columns = records[0].map((c) => String(c).trim());
-    rows = records.slice(1);
+    rows = records.slice(1).filter((r) => !isBlankRow(r));
     format = 'csv';
     // 无表头的纯票数据列表（每行一个二维码内容）
     if (!columns.some((c) => HEADER_ALIASES.data.includes(c.toLowerCase())) && columns.length === 1) {
-      rows = records;
+      rows = records.filter((r) => !isBlankRow(r));
       columns = ['ticket_data'];
     }
   }
